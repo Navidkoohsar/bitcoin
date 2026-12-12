@@ -1,0 +1,133 @@
+﻿SUPPLEMENTARY STAGE-3 ANALYSIS  1D   (computed offline from the exported *_forecast_samples.csv + OHLC; nothing estimated or synthetic)
+Events (unique creation candles): 1179   rows (points): 4820   points/event: 4.09
+Block bootstrap: contiguous time blocks of 300 days (26 blocks), 2000 resamples; 'DE' = design effect = (block-bootstrap SE / iid SE)^2 (>1 = samples are dependent; effective n = n/DE).
+Stages 1-2, baseline, S9, liquidity detection, StopCover and the independence of variants A and B are untouched.
+Variant A quantiles are the values exported by the app. Variant B is not in the CSV: it was recomputed offline with the identical walk-forward rule from the exported events; replication check vs the app's own A values is in section 0.
+
+0) REPLICATION CHECK: offline variant-A quantiles vs the app's exported QcA: 87.8% of 25656 values agree within 0.011 ATR (remaining differences: small window-composition ties from 3-decimal CSV rounding).
+
+1) DIRECTION TEST ON IDENTICAL SAMPLES. Rule: predicted side = side with larger Q50; actual = side with larger realised excursion (ActUp vs ActDn). An event is used only if the actual is not tied AND all variants have a non-tied prediction.
+   baseline tie-removal reason: baseline Q50 for High and Low are equal very often (0.05-ATR histogram bins, symmetric), so baseline loses many events - this is why its n was smaller before.
+Horizon  n_common  base%  A%  B%   | dA-base [95% block CI] p   | dB-base [95% block CI] p   | DE(base) | acc vs 50%: base p | A p | B p
+    3      1077   55.1  55.1  55.1 | +0.00 [+0.00,+0.00] 1.000 | +0.00 [+0.00,+0.00] 1.000 |  1.54 | 0.009 | 0.007 | 0.007
+    6      1077   54.7  53.4  53.0 | -1.30 [-4.78,+1.94] 0.445 | -1.67 [-6.58,+2.31] 0.569 |  2.18 | 0.030 | 0.211 | 0.001
+   12      1075   55.7  54.4  55.2 | -1.30 [-4.21,+0.80] 0.349 | -0.56 [-4.22,+2.61] 0.759 |  2.68 | 0.024 | 0.087 | 0.022
+   24      1037   57.7  57.7  57.7 | +0.00 [+0.00,+0.00] 1.000 | +0.00 [+0.00,+0.00] 1.000 |  4.04 | 0.014 | 0.006 | 0.021
+   48      1048   60.9  59.3  60.9 | -1.62 [-5.55,+0.27] 0.712 | +0.00 [+0.00,+0.00] 1.000 |  5.25 | 0.006 | 0.017 | 0.004
+   96      1022   65.5  63.3  65.5 | -2.15 [-5.74,+0.00] 0.249 | +0.00 [+0.00,+0.00] 1.000 | 11.69 | 0.003 | 0.033 | 0.008
+   (p-values: two-sided block-bootstrap; 'vs 50%' tests H0 accuracy = 50%. With 6 horizons x several tests, p < 0.01 is a more sensible bar than 0.05.)
+
+2) FcP24 vs NEAREST-LEVEL on exactly the same pairs (n=1060; same definition as the app's section 11: nearest level above/below, first touch within 24 bars; ties/no-touch removed)
+   P24 rule accuracy       74.15 [ 70.80, 77.33]%   (Wilson 71.43-76.70)
+   Nearest rule accuracy   76.51 [ 73.66, 79.44]%
+   Paired difference P24-Nearest (percentage points) -2.358 [-5.455,+0.854]  block-bootstrap p=0.159
+   The two rules give the SAME prediction in 85.0% of pairs.
+   Disagreement pairs: n=159; P24 right/Nearest wrong = 67, Nearest right/P24 wrong = 92
+   McNemar exact p = 0.0567 (ignores clustering; the block bootstrap above is the primary test)
+   Does FcP24 carry information beyond the distances? Logistic models for 'upper level touched first'; fit on the first 60% of pairs in time, evaluated on the last 40% (log-loss / accuracy; lower log-loss = better):
+      distance only  [log((dDown+.01)/(dUp+.01))] logloss 0.5482  acc 76.18%  (n_test=424)
+      P24 only       [logit(PU)-logit(PD)]   logloss 0.5568  acc 74.76%  (n_test=424)
+      both                                   logloss 0.5557  acc 74.53%  (n_test=424)
+      logloss(both) - logloss(distance only) = +0.00748 [-0.01976,+0.03128] p=0.608   (negative = P24 adds information)
+      logloss(both) - logloss(P24 only)      = -0.00114 [-0.00285,+0.00079] p=0.278   (negative = distance adds information)
+   P24 explained by distance alone (isotonic, side Up): R^2 = 0.9845 (n=2549); residual SD = 0.0321
+   P24 explained by distance alone (isotonic, side Down): R^2 = 0.9938 (n=2271); residual SD = 0.0215
+
+3) PROBABILITY CALIBRATION (PredictedProbPct vs TouchedInHorizon, points with complete horizon). gap = observed - predicted (points). CI = block bootstrap by time blocks; n and share are row counts (points are clustered, see DE).
+3a) BY TYPE (overall, then per probability bin)
+  SL ALL                     n=  1565 pred  42.4  obs  38.1  gap  -4.2 [ -6.6, -1.6]
+      SL P 0-50%                 n=  1126 pred  34.5  obs  35.1  gap  +0.6 [ -2.4, +3.8]
+      SL P 50-60%                n=   221 pred  54.7  obs  44.8  gap  -9.9 [-18.5, -2.1]
+      SL P 60-70%                n=   122 pred  64.3  obs  32.8  gap -31.5 [-38.7,-21.9]
+      SL P 70-80%                n=    56 pred  74.4  obs  55.4  gap -19.1 [-30.4, -7.1]
+      SL P 80-90%                n=    29 pred  83.1  obs  72.4  gap -10.6 [-23.7, +1.9]
+      SL P 90-100%               n=    11 (too few)
+  TP1 ALL                    n=  1558 pred  67.0  obs  69.0  gap  +2.0 [ -0.8, +5.5]
+      TP1 P 0-50%                n=   210 pred  37.0  obs  69.0  gap +32.1 [+23.5,+41.9]
+      TP1 P 50-60%               n=   228 pred  55.6  obs  64.0  gap  +8.4 [ -0.3,+17.7]
+      TP1 P 60-70%               n=   354 pred  65.3  obs  68.4  gap  +3.1 [ -4.1, +9.9]
+      TP1 P 70-80%               n=   422 pred  75.1  obs  68.5  gap  -6.6 [-12.0, -1.3]
+      TP1 P 80-90%               n=   322 pred  84.1  obs  73.6  gap -10.5 [-18.7, -3.7]
+      TP1 P 90-100%              n=    22 pred  91.1  obs  72.7  gap -18.4 [-50.9, +3.9]
+  BE ALL                     n=   844 pred  94.7  obs 100.0  gap  +5.3 [ +3.3, +8.1]
+      BE P 0-50%                 n=     2 (too few)
+      BE P 50-60%                n=    11 (too few)
+      BE P 60-70%                n=    11 (too few)
+      BE P 70-80%                n=    12 (too few)
+      BE P 80-90%                n=    56 pred  86.5  obs 100.0  gap +13.5 [+12.4,+14.3]
+      BE P 90-100%               n=   752 pred  96.7  obs 100.0  gap  +3.3 [ +2.7, +3.9]
+  TP2 ALL                    n=   840 pred  67.3  obs  74.5  gap  +7.3 [ +3.0,+12.0]
+      TP2 P 0-50%                n=   140 pred  31.1  obs  62.9  gap +31.7 [+17.7,+43.6]
+      TP2 P 50-60%               n=    87 pred  55.0  obs  73.6  gap +18.5 [ +8.2,+27.8]
+      TP2 P 60-70%               n=   149 pred  65.1  obs  72.5  gap  +7.4 [ -1.9,+15.6]
+      TP2 P 70-80%               n=   188 pred  75.1  obs  70.7  gap  -4.4 [-13.4, +4.4]
+      TP2 P 80-90%               n=   241 pred  84.4  obs  83.4  gap  -1.0 [ -8.8, +4.8]
+      TP2 P 90-100%              n=    35 pred  91.9  obs  91.4  gap  -0.5 [-13.2, +8.6]
+
+3b) COMPOSITION OF THE HIGH-PROBABILITY BINS (share of each type) and calibration with / without BE
+  bin 70-80%  n=678  share: SL  8.3%  TP1 62.2%  BE  1.8%  TP2 27.7%
+      all types                  n=   678 pred  75.0  obs  68.6  gap  -6.4 [-10.0, -3.2]
+      without BE                 n=   666 pred  75.0  obs  68.0  gap  -7.0 [-10.8, -3.4]
+      BE only                    n=    12 (too few)
+  bin 80-90%  n=648  share: SL  4.5%  TP1 49.7%  BE  8.6%  TP2 37.2%
+      all types                  n=   648 pred  84.4  obs  79.5  gap  -4.9 [-10.7, +0.1]
+      without BE                 n=   592 pred  84.2  obs  77.5  gap  -6.6 [-13.9, -1.1]
+      BE only                    n=    56 pred  86.5  obs 100.0  gap +13.5 [+12.2,+14.3]
+  bin 90-100%  n=820  share: SL  1.3%  TP1  2.7%  BE 91.7%  TP2  4.3%
+      all types                  n=   820 pred  96.3  obs  98.9  gap  +2.6 [ +1.8, +3.2]
+      without BE                 n=    68 pred  91.8  obs  86.8  gap  -5.0 [-17.4, +3.1]
+      BE only                    n=   752 pred  96.7  obs 100.0  gap  +3.3 [ +2.7, +3.9]
+
+3c) BY ATR DISTANCE (all types / SL only)
+  dist 0-0.5 all             n=   552 pred  67.0  obs  66.7  gap  -0.3 [ -2.9, +2.1]
+  dist 0-0.5 SL              n=   380 pred  53.8  obs  51.6  gap  -2.2 [ -5.7, +1.4]
+  dist 0.5-1 all             n=   843 pred  56.5  obs  52.6  gap  -4.0 [ -6.2, -1.6]
+  dist 0.5-1 SL              n=   533 pred  35.1  obs  25.5  gap  -9.6 [-13.4, -5.3]
+  dist 1-2 all               n=  1238 pred  61.7  obs  61.1  gap  -0.5 [ -3.0, +2.1]
+  dist 1-2 SL                n=   573 pred  41.3  obs  39.6  gap  -1.7 [ -6.1, +2.7]
+  dist 2-4 all               n=  1375 pred  70.1  obs  72.9  gap  +2.7 [ -0.3, +5.8]
+  dist 2-4 SL                n=    71 pred  45.9  obs  47.9  gap  +2.0 [ -8.9,+11.8]
+  dist 4-inf all             n=   799 pred  62.2  obs  71.6  gap  +9.4 [ +2.8,+16.9]
+  dist 4-inf SL              n=     8 (too few)
+
+3d) BY CHOSEN HORIZON (all types / SL only)
+  horizon 3 all              n=   933 pred  61.8  obs  59.1  gap  -2.7 [ -4.7, -0.4]
+  horizon 3 SL               n=   624 pred  45.5  obs  38.8  gap  -6.8 [ -9.4, -3.9]
+  horizon 6 all              n=   526 pred  57.9  obs  55.9  gap  -2.0 [ -4.6, +0.4]
+  horizon 6 SL               n=   312 pred  34.9  obs  27.9  gap  -7.0 [-12.1, -2.3]
+  horizon 12 all             n=   678 pred  59.7  obs  58.7  gap  -1.0 [ -4.6, +2.8]
+  horizon 12 SL              n=   345 pred  41.4  obs  37.4  gap  -4.0 [ -9.8, +3.0]
+  horizon 24 all             n=   717 pred  65.4  obs  68.5  gap  +3.0 [ +0.4, +5.7]
+  horizon 24 SL              n=   193 pred  44.2  obs  48.7  gap  +4.5 [ -3.3,+12.3]
+  horizon 48 all             n=   752 pred  71.5  obs  71.9  gap  +0.4 [ -3.2, +4.3]
+  horizon 48 SL              n=    61 pred  47.3  obs  41.0  gap  -6.3 [-19.2, +8.0]
+  horizon 96 all             n=  1201 pred  64.8  obs  72.2  gap  +7.4 [ +1.9,+13.1]
+  horizon 96 SL              n=    30 pred  44.5  obs  66.7  gap +22.2 [ +2.5,+38.6]
+
+3e) BY SIDE (all types / SL only)
+  side Up all                n=  2543 pred  68.5  obs  69.4  gap  +0.9 [ -2.3, +3.8]
+  side Up SL                 n=   647 pred  42.4  obs  32.5  gap  -9.9 [-14.7, -5.0]
+  side Down all              n=  2264 pred  58.7  obs  60.9  gap  +2.1 [ -2.8, +7.1]
+  side Down SL               n=   918 pred  42.4  obs  42.2  gap  -0.3 [ -5.7, +5.2]
+
+3f) BY TYPE AND SIDE
+  SL Up                      n=   647 pred  42.4  obs  32.5  gap  -9.9 [-14.7, -5.0]
+  SL Down                    n=   918 pred  42.4  obs  42.2  gap  -0.3 [ -5.3, +5.2]
+  TP1 Up                     n=   849 pred  68.9  obs  72.1  gap  +3.2 [ -1.0, +7.4]
+  TP1 Down                   n=   709 pred  64.6  obs  65.3  gap  +0.7 [ -7.3, +8.7]
+  BE Up                      n=   524 pred  94.4  obs 100.0  gap  +5.6 [ +3.3, +8.4]
+  BE Down                    n=   320 pred  95.1  obs 100.0  gap  +4.9 [ +3.1, +7.7]
+  TP2 Up                     n=   523 pred  74.0  obs  79.9  gap  +5.9 [ +1.9, +9.7]
+  TP2 Down                   n=   317 pred  56.2  obs  65.6  gap  +9.4 [ -0.1,+18.8]
+
+3g) BRIER SCORE and expected calibration error (10 equal-width bins) per type
+  SL   n=  1565 Brier 0.2442  (climatology 0.2360; skill -0.035)  ECE 9.44 pts
+  TP1  n=  1558 Brier 0.2340  (climatology 0.2139; skill -0.094)  ECE 10.46 pts
+  BE   n=   844 Brier 0.0084  (climatology 0.0000; skill -inf)  ECE 5.32 pts
+  TP2  n=   840 Brier 0.2050  (climatology 0.1899; skill -0.080)  ECE 10.17 pts
+  ALL  n=  4807 Brier 0.1926  (climatology 0.2264; skill +0.149)  ECE 5.17 pts
+
+4) DEPENDENCE / EFFECTIVE SAMPLE SIZE
+   4820 points come from 1179 creation candles (4.09 points per candle share the same future path). Nearby candles also share forward windows (up to 96 bars).
+   Autocorrelation of per-candle mean touch rate at lags 1,2,5,10,24 events: 0.108, -0.019, -0.038, -0.034, -0.023
+   Design effects for the direction accuracy are in section 1 (column DE); wide block-bootstrap intervals above already include this dependence.
